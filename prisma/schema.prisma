@@ -1,0 +1,212 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  username  String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relação com o player
+  player Player?
+}
+
+model Player {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  level     Int      @default(1)
+  exp       Int      @default(0)
+  gems      Int      @default(1000)
+  coins     Int      @default(10000)
+  energy    Int      @default(100)
+  maxEnergy Int      @default(100)
+  lastLogin DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relações
+  user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  characters PlayerCharacter[]
+  items      PlayerItem[]
+  gachaPulls GachaPull[]
+  battles    Battle[]
+
+  @@map("players")
+}
+
+model Character {
+  id          String @id @default(cuid())
+  name        String
+  rarity      Int    // 1-5 estrelas
+  element     String // Fire, Water, Earth, Air, Dark, Light
+  characterClass String // Warrior, Mage, Archer, etc
+  baseHp      Int
+  baseAttack  Int
+  baseDefense Int
+  baseSpeed   Int
+  skillName   String
+  skillDescription String
+  skillDamage      Int
+  skillCooldown    Int
+  imageUrl    String?
+  createdAt   DateTime @default(now())
+
+  // Relações
+  playerCharacters PlayerCharacter[]
+
+  @@map("characters")
+}
+
+model PlayerCharacter {
+  id          String @id @default(cuid())
+  playerId    String
+  characterId String
+  level       Int    @default(1)
+  exp         Int    @default(0)
+  hp          Int
+  attack      Int
+  defense     Int
+  speed       Int
+  isInTeam    Boolean @default(false)
+  teamPosition Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relações
+  player    Player    @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  character Character @relation(fields: [characterId], references: [id])
+
+  @@map("player_characters")
+}
+
+model Item {
+  id          String @id @default(cuid())
+  name        String
+  type        String // consumable, equipment, material
+  rarity      Int
+  effect      String? // JSON string com efeitos
+  value       Int?    // Valor de venda
+  description String?
+  imageUrl    String?
+  createdAt   DateTime @default(now())
+
+  // Relações
+  playerItems PlayerItem[]
+
+  @@map("items")
+}
+
+model PlayerItem {
+  id       String @id @default(cuid())
+  playerId String
+  itemId   String
+  quantity Int    @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relações
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  item   Item   @relation(fields: [itemId], references: [id])
+
+  @@unique([playerId, itemId])
+  @@map("player_items")
+}
+
+model GachaBanner {
+  id          String @id @default(cuid())
+  name        String
+  description String?
+  imageUrl    String?
+  isActive    Boolean  @default(true)
+  startDate   DateTime
+  endDate     DateTime?
+  costGems    Int      @default(150)
+  costCoins   Int?
+  guaranteedRarity Int? // Rarity garantida após X pulls
+  pityCount   Int      @default(100)
+  createdAt   DateTime @default(now())
+
+  // Relações
+  gachaRates GachaRate[]
+  gachaPulls GachaPull[]
+
+  @@map("gacha_banners")
+}
+
+model GachaRate {
+  id       String @id @default(cuid())
+  bannerId String
+  itemType String // character, item
+  itemId   String
+  rate     Float  // Porcentagem (0.1 = 0.1%)
+  isPity   Boolean @default(false)
+
+  // Relações
+  banner    GachaBanner @relation(fields: [bannerId], references: [id], onDelete: Cascade)
+
+  @@map("gacha_rates")
+}
+
+model GachaPull {
+  id        String   @id @default(cuid())
+  playerId  String
+  bannerId  String
+  itemType  String   // character, item
+  itemId    String
+  rarity    Int
+  isPity    Boolean  @default(false)
+  pullCount Int      // Número do pull para tracking de pity
+  createdAt DateTime @default(now())
+
+  // Relações
+  player Player      @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  banner GachaBanner @relation(fields: [bannerId], references: [id])
+
+  @@map("gacha_pulls")
+}
+
+model Battle {
+  id          String   @id @default(cuid())
+  playerId    String
+  battleType  String   // pve, pvp, story
+  opponentId  String?  // Para PvP
+  result      String?  // win, lose, draw
+  playerHpLeft Int?
+  opponentHpLeft Int?
+  turns       Int      @default(0)
+  rewards     String?  // JSON com recompensas
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relações
+  player   Player       @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  actions  BattleAction[]
+
+  @@map("battles")
+}
+
+model BattleAction {
+  id          String @id @default(cuid())
+  battleId    String
+  turn        Int
+  playerId    String
+  actionType  String // attack, skill, defend, item
+  targetId    String?
+  damage      Int?
+  healing     Int?
+  effect      String? // JSON com efeitos
+  createdAt   DateTime @default(now())
+
+  // Relações
+  battle Battle @relation(fields: [battleId], references: [id], onDelete: Cascade)
+
+  @@map("battle_actions")
+}
